@@ -38,23 +38,28 @@ final class StreamItem extends PlayableItemBase implements StremioItem {
 	private final String poster;
 	@Nullable
 	private final String userAgent;
+	private final boolean seekable;
 
 	private StreamItem(String id, BrowsableItem parent, VirtualResource res, String name,
-										 String details, @Nullable String poster, @Nullable String userAgent) {
+										 String details, @Nullable String poster, @Nullable String userAgent,
+										 boolean seekable) {
 		super(id, parent, res);
 		this.name = name;
 		this.details = details;
 		this.poster = poster;
 		this.userAgent = userAgent;
+		this.seekable = seekable;
 	}
 
 	static FutureSupplier<List<Item>> list(StremioBrowsable parent, String type, String videoId,
 																				 @Nullable String poster) {
 		StremioRootItem root = parent.getStremioRoot();
+		// Live TV channels can't seek; movies and series are on-demand files.
+		boolean seekable = !"tv".equals(type);
 		return StremioApi.streams(root.streamAddons(type, videoId), type, videoId).map(entries -> {
 			List<Item> items = new ArrayList<>(entries.size());
 			for (StremioApi.StreamEntry e : entries) {
-				StreamItem s = from(parent, e, poster);
+				StreamItem s = from(parent, e, poster, seekable);
 				if (s != null) items.add(s);
 			}
 			return items;
@@ -68,7 +73,7 @@ final class StreamItem extends PlayableItemBase implements StremioItem {
 
 	@Nullable
 	private static StreamItem from(BrowsableItem parent, StremioApi.StreamEntry e,
-																 @Nullable String poster) {
+																 @Nullable String poster, boolean seekable) {
 		JSONObject s = e.stream;
 		String url = s.optString("url", "");
 		String hash = s.optString("infoHash", "").toLowerCase(Locale.ROOT);
@@ -91,7 +96,7 @@ final class StreamItem extends PlayableItemBase implements StremioItem {
 		String details = label(e);
 		String ua = userAgent(s);
 		return StremioBrowsable.cached((DefaultMediaLib) parent.getLib(), id, StreamItem.class,
-				() -> new StreamItem(id, parent, res, title, details, poster, ua));
+				() -> new StreamItem(id, parent, res, title, details, poster, ua, seekable));
 	}
 
 	/** Stremio puts the release name and stats in "title" (or "description"), one per line. */
@@ -144,6 +149,15 @@ final class StreamItem extends PlayableItemBase implements StremioItem {
 	@Override
 	public boolean isVideo() {
 		return true;
+	}
+
+	/**
+	 * Fermata treats plain URLs as live radio and hides the seek bar for them. Stremio HTTP
+	 * streams (including debrid links) are files that support range requests, so allow seeking.
+	 */
+	@Override
+	public boolean isSeekable() {
+		return seekable;
 	}
 
 	@NonNull
