@@ -639,9 +639,34 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				Log.i("Playing media from search: " + id);
 				onPlayFromMediaId(id, null);
 			} else {
-				Log.i("No media found for query: " + query + ". Playing last item");
+				playFromAddonSearch(query, 0);
 			}
 		});
+	}
+
+	/** Asks each media library add-on in turn for something matching the query. */
+	private void playFromAddonSearch(String query, int idx) {
+		var addons = me.aap.fermata.addon.AddonManager.get()
+				.getAddons(me.aap.fermata.addon.MediaLibAddon.class);
+		if (!(getMediaLib() instanceof me.aap.fermata.media.lib.DefaultMediaLib lib)) return;
+
+		for (int i = idx; i < addons.size(); i++) {
+			var f = addons.get(i).findPlayable(lib, query);
+			if (f == null) continue;
+			int next = i + 1;
+			f.main().onCompletion((item, err) -> {
+				if (item != null) {
+					Log.i("Playing media from add-on search: " + item.getId());
+					onPlayFromMediaId(item.getId(), null);
+				} else {
+					if (err != null) Log.w(err, "Add-on search failed: ", query);
+					playFromAddonSearch(query, next);
+				}
+			});
+			return;
+		}
+
+		Log.i("No media found for query: " + query);
 	}
 
 	@Override

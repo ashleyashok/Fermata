@@ -17,4 +17,21 @@
     <string name="stremio_season">Season %d</string>
     <string name="stremio_specials">Specials</string>
     <string name="stremio_err">Stremio: %s</string>
+    <string name="stremio_continue_watching">Continue watching</string>
+    <string name="stremio_left">%d min left</string>
+    <string name="stremio_auto_subtitles">Turn on subtitles automatically</string>
+    <string name="stremio_downloads">Downloads</string>
+    <string name="stremio_downloads_count">%1$d of %2$d downloaded</string>
+    <string name="stremio_download">Download for offline</string>
+    <string name="stremio_download_added">Added to Downloads: %s</string>
+    <string name="stremio_delete_download">Delete download</string>
+    <string name="stremio_cancel_download">Cancel download</string>
+    <string name="stremio_retry_download">Retry download</string>
+    <string name="stremio_wifi_only">Download over Wi-Fi only</string>
+    <string name="stremio_download_queued">Queued</string>
+    <string name="stremio_download_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="stremio_download_connecting">Connecting…</string>
+    <string name="stremio_download_failed">Failed: %s</string>
+    <string name="stremio_downloaded">Downloaded</string>
+    <string name="stremio_peers">%d peers</string>
 </resources>

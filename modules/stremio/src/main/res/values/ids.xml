@@ -6,4 +6,10 @@
     <item name="stremio_menu_sync" type="id" />
     <item name="stremio_menu_add_addon" type="id" />
     <item name="stremio_menu_remove_addon" type="id" />
+    <item name="stremio_menu_auto_subtitles" type="id" />
+    <item name="stremio_menu_wifi_only" type="id" />
+    <item name="stremio_menu_download" type="id" />
+    <item name="stremio_menu_delete_download" type="id" />
+    <item name="stremio_menu_cancel_download" type="id" />
+    <item name="stremio_menu_retry_download" type="id" />
 </resources>

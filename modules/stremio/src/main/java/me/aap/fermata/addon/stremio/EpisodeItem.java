@@ -68,6 +68,7 @@ final class EpisodeItem extends StremioBrowsable {
 
 	@Override
 	protected FutureSupplier<List<Item>> listChildren() {
-		return StreamItem.list(this, meta.type, videoId, thumbnail);
+		return StreamItem.list(this,
+				new Video(meta.type, meta.metaId, videoId, meta.getName(), meta.poster, thumbnail));
 	}
 }

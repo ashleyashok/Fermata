@@ -38,12 +38,30 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 			Pref.s("STREMIO_ADDONS", "[]").withInheritance(false);
 	private static final Pref<BooleanSupplier> INITIALIZED =
 			Pref.b("STREMIO_INITIALIZED", false).withInheritance(false);
+	private static final Pref<BooleanSupplier> AUTO_SUBTITLES =
+			Pref.b("STREMIO_AUTO_SUBTITLES", false).withInheritance(false);
 	private final DefaultMediaLib lib;
+	private final StremioLibrary library = new StremioLibrary(this);
 	private volatile List<Addon> addons;
+	private ContinueWatchingItem continueWatching;
+	private DownloadsItem downloads;
 
 	public StremioRootItem(DefaultMediaLib lib) {
 		super(ID, null, null);
 		this.lib = lib;
+		DownloadManager.get().setListener(new DownloadManager.Listener() {
+			@Override
+			public void progress(DownloadManager.Download d) {
+				Item i = lib.getFromCache(PendingDownloadItem.id(d.key));
+				if (i != null) i.updateTitles();
+			}
+
+			@Override
+			public void changed(boolean listChanged) {
+				if (listChanged) refresh();
+				else getDownloads().refresh();
+			}
+		});
 	}
 
 	// ---- Item dispatch ----
@@ -60,6 +78,11 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 			case SeasonItem.SCHEME -> SeasonItem.create(this, id);
 			case EpisodeItem.SCHEME -> EpisodeItem.create(this, id);
 			case StreamItem.SCHEME -> StreamItem.create(this, id);
+			case ContinueWatchingItem.SCHEME -> completed(getContinueWatching());
+			case VideoItem.SCHEME -> VideoItem.create(this, id);
+			case DownloadsItem.SCHEME -> completed(getDownloads());
+			case PendingDownloadItem.SCHEME -> PendingDownloadItem.create(this, id);
+			case DownloadedItem.SCHEME -> DownloadedItem.create(this, id);
 			default -> null;
 		};
 	}
@@ -68,6 +91,33 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 
 	public boolean isSignedIn() {
 		return !getStringPref(AUTH_KEY).isEmpty();
+	}
+
+	String getAuthKey() {
+		return getStringPref(AUTH_KEY);
+	}
+
+	StremioLibrary getLibrary() {
+		return library;
+	}
+
+	synchronized ContinueWatchingItem getContinueWatching() {
+		if (continueWatching == null) continueWatching = new ContinueWatchingItem(this);
+		return continueWatching;
+	}
+
+	synchronized DownloadsItem getDownloads() {
+		if (downloads == null) downloads = new DownloadsItem(this);
+		return downloads;
+	}
+
+	/** Whether Stremio subtitles in your preferred language are turned on without asking. */
+	public boolean isAutoSubtitles() {
+		return getBooleanPref(AUTO_SUBTITLES);
+	}
+
+	public void setAutoSubtitles(boolean auto) {
+		applyBooleanPref(AUTO_SUBTITLES, auto);
 	}
 
 	/** Signs in with email/password and imports the account's add-on collection. */
@@ -83,6 +133,7 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 		String key = authKey.trim();
 		return StremioApi.addonCollection(key).main().map(list -> {
 			applyStringPref(AUTH_KEY, key);
+			library.clear();
 			setAddons(merge(list, getAddons()));
 			return list.size();
 		});
@@ -98,6 +149,7 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 	/** Forgets the auth key and the account's add-ons; manually added add-ons are kept. */
 	public void signOut() {
 		applyStringPref(AUTH_KEY, "");
+		library.clear();
 		List<Addon> local = new ArrayList<>();
 		for (Addon a : getAddons()) if (a.local) local.add(a);
 		setAddons(local);
@@ -177,6 +229,17 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 		return list;
 	}
 
+	List<Addon> subtitleAddons(String type, String id) {
+		List<Addon> list = new ArrayList<>();
+		for (Addon a : getAddons()) if (a.supports("subtitles", type, id)) list.add(a);
+		return list;
+	}
+
+	/** Voice search: "play <title> [season N episode M]". */
+	FutureSupplier<StreamItem> findPlayable(String query) {
+		return VoiceSearch.find(this, query);
+	}
+
 	/** Fetches full metadata, trying the preferred add-on first, then any add-on serving "meta". */
 	FutureSupplier<JSONObject> fetchMeta(String type, String id, @Nullable String preferredAddonId) {
 		List<Addon> list = new ArrayList<>();
@@ -209,18 +272,26 @@ public class StremioRootItem extends BrowsableItemBase implements StremioItem {
 			if (getAddons().isEmpty()) {
 				return StremioApi.fetchAddon(CINEMETA).main().map(a -> {
 					setAddons(Collections.singletonList(a), false);
-					return buildChildren();
+					return null;
 				}).ifFail(err -> {
 					Log.e(err, "Failed to add Cinemeta");
-					return buildChildren();
-				});
+					return null;
+				}).<List<Item>>then(v -> listWithLibrary());
 			}
 		}
-		return completed(buildChildren());
+		return listWithLibrary();
+	}
+
+	/** Continue watching comes first when the account has anything in progress. */
+	private FutureSupplier<List<Item>> listWithLibrary() {
+		if (!isSignedIn()) return completed(buildChildren());
+		return library.load(false).main().map(m -> buildChildren());
 	}
 
 	private List<Item> buildChildren() {
 		List<Item> children = new ArrayList<>();
+		if (!library.continueWatching().isEmpty()) children.add(getContinueWatching());
+		if (DownloadManager.get().hasDownloads()) children.add(getDownloads());
 		for (Addon a : getAddons()) {
 			if (!a.getBrowsableCatalogs().isEmpty()) children.add(AddonItem.get(this, a));
 		}

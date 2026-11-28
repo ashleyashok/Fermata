@@ -135,6 +135,12 @@ public class PlayableItemWrapper implements PlayableItem {
 		return getItem().isSeekable();
 	}
 
+	@NonNull
+	@Override
+	public FutureSupplier<java.util.List<me.aap.fermata.media.engine.SubtitleStreamInfo>> getExternalSubtitles() {
+		return getItem().getExternalSubtitles();
+	}
+
 	@Override
 	@NonNull
 	public FutureSupplier<MediaMetadataCompat> getMediaData() {

@@ -6,6 +6,7 @@ import static me.aap.fermata.media.pref.BrowsableItemPrefs.SORT_MASK_ALL;
 import static me.aap.fermata.media.pref.BrowsableItemPrefs.SORT_MASK_NAME_RND;
 import static me.aap.fermata.util.Utils.getResourceUri;
 import static me.aap.utils.async.Completed.completed;
+import static me.aap.utils.async.Completed.completedEmptyList;
 import static me.aap.utils.async.Completed.completedNull;
 import static me.aap.utils.async.Completed.completedVoid;
 
@@ -36,6 +37,7 @@ import me.aap.fermata.media.engine.BitmapCache;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineManager;
 import me.aap.fermata.media.engine.MetadataRetriever;
+import me.aap.fermata.media.engine.SubtitleStreamInfo;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.pref.MediaLibPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
@@ -314,6 +316,15 @@ public interface MediaLib {
 			if (isStream()) return false;
 			VirtualFileSystem.Provider p = getResource().getVirtualFileSystem().getProvider();
 			return !(p instanceof GenericFileSystem.Provider);
+		}
+
+		/**
+		 * Subtitle tracks provided from outside the media file, e.g. downloaded by an add-on.
+		 * They are listed after the subtitle files found next to the media file.
+		 */
+		@NonNull
+		default FutureSupplier<List<SubtitleStreamInfo>> getExternalSubtitles() {
+			return completedEmptyList();
 		}
 
 		@NonNull

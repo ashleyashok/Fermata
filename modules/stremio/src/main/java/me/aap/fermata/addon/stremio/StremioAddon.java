@@ -12,6 +12,7 @@ import me.aap.fermata.addon.MediaLibAddon;
 import me.aap.fermata.addon.stremio.torrent.TorrentFileSystem;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib.Item;
+import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.ui.fragment.ActivityFragment;
 
@@ -29,6 +30,7 @@ public class StremioAddon implements MediaLibAddon {
 
 	public StremioAddon() {
 		mountTorrentFs();
+		DownloadManager.get().resumePending();
 	}
 
 	/** Lets Fermata's local HTTP server resolve torrent resources for the player. */
@@ -71,5 +73,11 @@ public class StremioAddon implements MediaLibAddon {
 	public FutureSupplier<? extends Item> getItem(DefaultMediaLib lib, @Nullable String scheme,
 																								String id) {
 		return getRootItem(lib).getItem(scheme, id);
+	}
+
+	@Nullable
+	@Override
+	public FutureSupplier<? extends PlayableItem> findPlayable(DefaultMediaLib lib, String query) {
+		return getRootItem(lib).findPlayable(query);
 	}
 }

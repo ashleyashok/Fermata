@@ -84,7 +84,7 @@ public abstract class MediaEngineBase implements MediaEngine {
 		var idx = srcName.lastIndexOf('.');
 		var baseName = (idx == -1) ? srcName : srcName.substring(0, idx);
 
-		return srcFile.getParent().then(srcDir -> {
+		FutureSupplier<List<SubtitleStreamInfo>> files = srcFile.getParent().then(srcDir -> {
 			if (srcDir == null) return completedEmptyList();
 			var filter = srcDir.filterChildren();
 			for (var ext : FileSubtitles.getSupportedFileExtensions())
@@ -114,6 +114,18 @@ public abstract class MediaEngineBase implements MediaEngine {
 
 			return list;
 		});
+
+		return files.then(list -> src.getExternalSubtitles().map(ext -> {
+			if (ext.isEmpty()) return list;
+			if (list.isEmpty()) return ext;
+			var all = new ArrayList<SubtitleStreamInfo>(list.size() + ext.size());
+			all.addAll(list);
+			all.addAll(ext);
+			return (List<SubtitleStreamInfo>) all;
+		}).ifFail(err -> {
+			Log.w(err, "Failed to load external subtitles");
+			return list;
+		}));
 	}
 
 	@Override

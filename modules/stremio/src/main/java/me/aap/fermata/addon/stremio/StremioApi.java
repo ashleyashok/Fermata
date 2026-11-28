@@ -33,7 +33,7 @@ import me.aap.utils.log.Log;
  */
 final class StremioApi {
 	private static final String API = "https://api.strem.io/api/";
-	private static final String UA = "Fermata-Stremio/1.0";
+	static final String UA = "Fermata-Stremio/1.0";
 	private static final long CACHE_TTL = TimeUnit.MINUTES.toMillis(15);
 	private static final int CACHE_SIZE = 256;
 	private static final ExecutorService pool = Executors.newCachedThreadPool(r -> {
@@ -52,7 +52,7 @@ final class StremioApi {
 	private StremioApi() {
 	}
 
-	/** One stream from one add-on. */
+	/** One stream (or subtitle) object from one add-on. */
 	static final class StreamEntry {
 		final Addon addon;
 		final JSONObject stream;
@@ -62,6 +62,8 @@ final class StremioApi {
 			this.stream = stream;
 		}
 	}
+
+	private static final int MAX_SUBTITLE_BYTES = 5 * 1024 * 1024;
 
 	static <T> FutureSupplier<T> async(Callable<T> task) {
 		Promise<T> p = new Promise<>();
@@ -109,7 +111,32 @@ final class StremioApi {
 		});
 	}
 
+	/** The account's library: watch progress for every title (Stremio's "Continue watching"). */
+	static FutureSupplier<JSONArray> library(String authKey) {
+		return async(() -> {
+			JSONObject req = new JSONObject().put("authKey", authKey).put("collection", "libraryItem")
+					.put("ids", new JSONArray()).put("all", true);
+			Object r = apiResult("datastoreGet", req);
+			return (r instanceof JSONArray) ? (JSONArray) r : new JSONArray();
+		});
+	}
+
+	static FutureSupplier<Void> libraryPut(String authKey, JSONObject item) {
+		return async(() -> {
+			JSONObject req = new JSONObject().put("authKey", authKey).put("collection", "libraryItem")
+					.put("changes", new JSONArray().put(item));
+			apiResult("datastorePut", req);
+			return null;
+		});
+	}
+
 	private static JSONObject apiCall(String method, JSONObject req) throws IOException, JSONException {
+		Object result = apiResult(method, req);
+		if (!(result instanceof JSONObject)) throw new IOException("Unexpected response from Stremio API");
+		return (JSONObject) result;
+	}
+
+	private static Object apiResult(String method, JSONObject req) throws IOException, JSONException {
 		JSONObject resp = new JSONObject(http(API + method, req.toString()));
 		Object err = resp.opt("error");
 		if (err != null) {
@@ -117,7 +144,7 @@ final class StremioApi {
 					: err.toString();
 			throw new IOException(msg);
 		}
-		JSONObject result = resp.optJSONObject("result");
+		Object result = resp.opt("result");
 		if (result == null) throw new IOException("Unexpected response from Stremio API");
 		return result;
 	}
@@ -140,10 +167,13 @@ final class StremioApi {
 	}
 
 	static FutureSupplier<JSONArray> catalog(Addon a, String type, String id, @Nullable String extra) {
-		return async(() -> {
-			JSONArray metas = getJson(resourceUrl(a, "catalog", type, id, extra)).optJSONArray("metas");
-			return (metas == null) ? new JSONArray() : metas;
-		});
+		return async(() -> catalogSync(a, type, id, extra));
+	}
+
+	static JSONArray catalogSync(Addon a, String type, String id, @Nullable String extra)
+			throws IOException, JSONException {
+		JSONArray metas = getJson(resourceUrl(a, "catalog", type, id, extra)).optJSONArray("metas");
+		return (metas == null) ? new JSONArray() : metas;
 	}
 
 	@Nullable
@@ -153,29 +183,65 @@ final class StremioApi {
 
 	/** Queries every add-on that serves streams for this id in parallel, like Stremio does. */
 	static FutureSupplier<List<StreamEntry>> streams(List<Addon> addons, String type, String id) {
-		return async(() -> {
-			List<Future<JSONArray>> futures = new ArrayList<>(addons.size());
-			for (Addon a : addons) {
-				futures.add(pool.submit(() -> {
-					JSONArray s = getJson(resourceUrl(a, "stream", type, id, null)).optJSONArray("streams");
-					return (s == null) ? new JSONArray() : s;
-				}));
-			}
+		return async(() -> fanOut(addons, "stream", "streams", type, id, null));
+	}
 
-			List<StreamEntry> result = new ArrayList<>();
-			for (int i = 0; i < futures.size(); i++) {
-				try {
-					JSONArray s = futures.get(i).get(30, TimeUnit.SECONDS);
-					for (int j = 0; j < s.length(); j++) {
-						JSONObject o = s.optJSONObject(j);
-						if (o != null) result.add(new StreamEntry(addons.get(i), o));
-					}
-				} catch (Exception ex) {
-					Log.w(ex, "Stremio add-on failed to return streams: ", addons.get(i).getName());
+	/**
+	 * Subtitles for a video from every subtitle add-on. The extra args (videoHash, videoSize,
+	 * filename) help add-ons like OpenSubtitles match the exact release.
+	 */
+	static FutureSupplier<List<StreamEntry>> subtitles(List<Addon> addons, String type, String id,
+																										 @Nullable String extra) {
+		return async(() -> fanOut(addons, "subtitles", "subtitles", type, id, extra));
+	}
+
+	static List<StreamEntry> fanOut(List<Addon> addons, String resource, String key, String type,
+																	String id, @Nullable String extra) {
+		List<Future<JSONArray>> futures = new ArrayList<>(addons.size());
+		for (Addon a : addons) {
+			futures.add(pool.submit(() -> {
+				JSONArray s = getJson(resourceUrl(a, resource, type, id, extra)).optJSONArray(key);
+				return (s == null) ? new JSONArray() : s;
+			}));
+		}
+
+		List<StreamEntry> result = new ArrayList<>();
+		for (int i = 0; i < futures.size(); i++) {
+			try {
+				JSONArray s = futures.get(i).get(30, TimeUnit.SECONDS);
+				for (int j = 0; j < s.length(); j++) {
+					JSONObject o = s.optJSONObject(j);
+					if (o != null) result.add(new StreamEntry(addons.get(i), o));
 				}
+			} catch (Exception ex) {
+				Log.w(ex, "Stremio add-on failed to return ", resource, ": ", addons.get(i).getName());
 			}
-			return result;
-		});
+		}
+		return result;
+	}
+
+	/** Downloads a small file (a subtitle) into memory. */
+	static byte[] downloadSmall(String url) throws IOException {
+		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+		try {
+			c.setConnectTimeout(15000);
+			c.setReadTimeout(30000);
+			c.setInstanceFollowRedirects(true);
+			c.setRequestProperty("User-Agent", UA);
+			int code = c.getResponseCode();
+			if (code >= 400) throw new IOException("HTTP " + code + " from " + hostOf(url));
+			try (InputStream is = c.getInputStream()) {
+				ByteArrayOutputStream out = new ByteArrayOutputStream(64 * 1024);
+				byte[] buf = new byte[8192];
+				for (int n; (n = is.read(buf)) != -1; ) {
+					out.write(buf, 0, n);
+					if (out.size() > MAX_SUBTITLE_BYTES) throw new IOException("Subtitle file too large");
+				}
+				return out.toByteArray();
+			}
+		} finally {
+			c.disconnect();
+		}
 	}
 
 	static String resourceUrl(Addon a, String resource, String type, String id, @Nullable String extra) {
@@ -247,7 +313,7 @@ final class StremioApi {
 	}
 
 	/** Host only: never log full add-on URLs, they often embed private configuration/keys. */
-	private static String hostOf(String url) {
+	static String hostOf(String url) {
 		try {
 			return new URL(url).getHost();
 		} catch (Exception ex) {

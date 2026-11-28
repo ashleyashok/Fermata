@@ -1,6 +1,7 @@
 package me.aap.fermata.addon.stremio.torrent;
 
 import static me.aap.utils.async.Completed.completed;
+import static me.aap.utils.async.Completed.failed;
 
 import org.libtorrent4j.AlertListener;
 import org.libtorrent4j.FileStorage;
@@ -12,6 +13,7 @@ import org.libtorrent4j.SettingsPack;
 import org.libtorrent4j.TorrentFlags;
 import org.libtorrent4j.TorrentHandle;
 import org.libtorrent4j.TorrentInfo;
+import org.libtorrent4j.TorrentStatus;
 import org.libtorrent4j.alerts.Alert;
 import org.libtorrent4j.alerts.AlertType;
 import org.libtorrent4j.alerts.PieceFinishedAlert;
@@ -28,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -56,6 +59,8 @@ public final class TorrentEngine implements AlertListener {
 	private final SessionManager session = new SessionManager(false);
 	private final File dir;
 	private final Map<String, Job> jobs = new ConcurrentHashMap<>();
+	/** Info hashes being downloaded for offline playback. */
+	private final Set<String> downloading = ConcurrentHashMap.newKeySet();
 	private final ExecutorService exec = Executors.newCachedThreadPool(r -> {
 		Thread t = new Thread(r, "Stremio-Torrent");
 		t.setDaemon(true);
@@ -81,6 +86,10 @@ public final class TorrentEngine implements AlertListener {
 	public synchronized FutureSupplier<Job> open(String infoHash, List<String> trackers) {
 		Job j = jobs.get(infoHash);
 		if ((j != null) && !j.ready.isFailed()) return j.ready;
+		if (downloading.contains(infoHash)) {
+			return failed(new IOException(
+					"This torrent is being downloaded. Play it from Downloads when it finishes."));
+		}
 
 		for (Job o : jobs.values()) o.close();
 		jobs.clear();
@@ -89,6 +98,95 @@ public final class TorrentEngine implements AlertListener {
 		jobs.put(infoHash, job);
 		exec.execute(() -> job.start(trackers));
 		return job.ready;
+	}
+
+	/** Progress and control for {@link #downloadFile}. */
+	public interface DownloadCallback {
+		void progress(long done, long total, int peers);
+
+		boolean isCancelled();
+
+		/** True while downloads must wait, e.g. for Wi-Fi. */
+		boolean shouldPause();
+	}
+
+	/**
+	 * Downloads one file of a torrent into saveDir for offline playback, blocking until it's
+	 * complete. Any stream of the same torrent is closed first. Returns the downloaded file.
+	 */
+	public File downloadFile(String infoHash, int fileIdx, List<String> trackers, File saveDir,
+													 DownloadCallback cb) throws Exception {
+		synchronized (this) {
+			Job j = jobs.remove(infoHash);
+			if (j != null) j.close();
+			downloading.add(infoHash);
+		}
+
+		TorrentHandle h = null;
+		try {
+			//noinspection ResultOfMethodCallIgnored
+			saveDir.mkdirs();
+			byte[] data = session.fetchMagnet(magnet(infoHash, trackers), METADATA_TIMEOUT_SEC, saveDir);
+			if (data == null) throw new IOException("No peers found for this torrent");
+			if (cb.isCancelled()) throw new CancellationException();
+
+			TorrentInfo ti = TorrentInfo.bdecode(data);
+			int idx = resolveFile(ti.files(), fileIdx);
+			long size = ti.files().fileSize(idx);
+			if (saveDir.getUsableSpace() < size + FREE_SPACE_MARGIN) {
+				throw new IOException("Not enough free space for " + (size >> 20) + " MB");
+			}
+
+			Priority[] prio = Priority.array(Priority.IGNORE, ti.numFiles());
+			prio[idx] = Priority.DEFAULT;
+			session.download(ti, saveDir, null, prio, null, TorrentFlags.SEQUENTIAL_DOWNLOAD);
+			for (int i = 0; (i < 100) && ((h = session.find(ti.infoHash())) == null); i++) {
+				Thread.sleep(100);
+			}
+			if (h == null) throw new IOException("Failed to start torrent");
+
+			for (boolean paused = false; ; ) {
+				if (cb.isCancelled()) throw new CancellationException();
+				boolean pause = cb.shouldPause();
+				if (pause != paused) {
+					if (pause) h.pause();
+					else h.resume();
+					paused = pause;
+				}
+				TorrentStatus st = h.status();
+				long total = st.totalWanted();
+				long done = st.totalWantedDone();
+				cb.progress(done, (total > 0) ? total : size, st.numPeers());
+				if (st.isFinished() || st.isSeeding() || ((total > 0) && (done >= total))) break;
+				//noinspection BusyWait
+				Thread.sleep(1000);
+			}
+
+			File f = new File(ti.files().filePath(idx, saveDir.getAbsolutePath()));
+			session.remove(h);
+			h = null;
+			return f;
+		} finally {
+			if (h != null) session.remove(h);
+			downloading.remove(infoHash);
+		}
+	}
+
+	private static final long FREE_SPACE_MARGIN = 100L * 1024 * 1024;
+
+	private static String magnet(String infoHash, List<String> trackers) throws IOException {
+		StringBuilder m = new StringBuilder("magnet:?xt=urn:btih:").append(infoHash);
+		for (String t : trackers) m.append("&tr=").append(URLEncoder.encode(t, "UTF-8"));
+		for (String t : DEFAULT_TRACKERS) m.append("&tr=").append(URLEncoder.encode(t, "UTF-8"));
+		return m.toString();
+	}
+
+	/** Stremio's fileIdx, or the largest file when the add-on didn't specify one. */
+	static int resolveFile(FileStorage fs, int fileIdx) {
+		if ((fileIdx >= 0) && (fileIdx < fs.numFiles())) return fileIdx;
+		int best = 0;
+		for (int i = 1; i < fs.numFiles(); i++) if (fs.fileSize(i) > fs.fileSize(best)) best = i;
+		return best;
 	}
 
 	@Override
@@ -143,11 +241,7 @@ public final class TorrentEngine implements AlertListener {
 
 		void start(List<String> trackers) {
 			try {
-				StringBuilder m = new StringBuilder("magnet:?xt=urn:btih:").append(infoHash);
-				for (String t : trackers) m.append("&tr=").append(URLEncoder.encode(t, "UTF-8"));
-				for (String t : DEFAULT_TRACKERS) m.append("&tr=").append(URLEncoder.encode(t, "UTF-8"));
-
-				byte[] data = session.fetchMagnet(m.toString(), METADATA_TIMEOUT_SEC, dir);
+				byte[] data = session.fetchMagnet(magnet(infoHash, trackers), METADATA_TIMEOUT_SEC, dir);
 				if (data == null) throw new IOException("No peers found for this torrent");
 				if (closed) throw new IOException("Torrent closed");
 
@@ -175,11 +269,7 @@ public final class TorrentEngine implements AlertListener {
 
 		/** Stremio's fileIdx, or the largest file when the add-on didn't specify one. */
 		int resolveFile(int fileIdx) {
-			FileStorage fs = info.files();
-			if ((fileIdx >= 0) && (fileIdx < fs.numFiles())) return fileIdx;
-			int best = 0;
-			for (int i = 1; i < fs.numFiles(); i++) if (fs.fileSize(i) > fs.fileSize(best)) best = i;
-			return best;
+			return TorrentEngine.resolveFile(info.files(), fileIdx);
 		}
 
 		long fileSize(int idx) {

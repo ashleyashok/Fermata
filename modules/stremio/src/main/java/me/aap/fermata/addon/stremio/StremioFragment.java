@@ -88,7 +88,15 @@ public class StremioFragment extends MediaLibFragment {
 			}
 			b.addItem(R.id.stremio_menu_add_addon, me.aap.fermata.R.drawable.add_folder,
 					R.string.stremio_add_addon);
+			b.addItem(R.id.stremio_menu_auto_subtitles, checkIcon(root.isAutoSubtitles()),
+					R.string.stremio_auto_subtitles);
+			b.addItem(R.id.stremio_menu_wifi_only, checkIcon(DownloadManager.get().isWifiOnly()),
+					R.string.stremio_wifi_only);
 		});
+	}
+
+	private static int checkIcon(boolean checked) {
+		return checked ? me.aap.utils.R.drawable.check_box : me.aap.utils.R.drawable.check_box_blank;
 	}
 
 	private boolean menuItemSelected(OverlayMenuItem item) {
@@ -114,6 +122,11 @@ public class StremioFragment extends MediaLibFragment {
 		} else if (id == R.id.stremio_menu_sign_out) {
 			root.signOut();
 			getAdapter().setParent(root);
+		} else if (id == R.id.stremio_menu_auto_subtitles) {
+			root.setAutoSubtitles(!root.isAutoSubtitles());
+		} else if (id == R.id.stremio_menu_wifi_only) {
+			DownloadManager dm = DownloadManager.get();
+			dm.setWifiOnly(!dm.isWifiOnly());
 		} else if (id == R.id.stremio_menu_add_addon) {
 			UiUtils.queryText(ctx, R.string.stremio_addon_url, me.aap.fermata.R.drawable.add_folder)
 					.onSuccess(u -> {
@@ -129,20 +142,49 @@ public class StremioFragment extends MediaLibFragment {
 
 	@Override
 	public void contributeToContextMenu(OverlayMenu.Builder b, MediaItemMenuHandler h) {
-		if (h.getItem() instanceof AddonItem) {
+		Item i = h.getItem();
+		if (i instanceof AddonItem) {
 			b.addItem(R.id.stremio_menu_remove_addon, me.aap.fermata.R.drawable.delete,
-							me.aap.fermata.R.string.delete).setData(h.getItem())
+							me.aap.fermata.R.string.delete).setData(i)
 					.setHandler(this::contextMenuItemSelected);
+		} else if ((i instanceof StreamItem) && ((StreamItem) i).video.isSeekable()) {
+			b.addItem(R.id.stremio_menu_download, R.drawable.stremio_download, R.string.stremio_download)
+					.setData(i).setHandler(this::contextMenuItemSelected);
+		} else if (i instanceof DownloadedItem) {
+			b.addItem(R.id.stremio_menu_delete_download, me.aap.fermata.R.drawable.delete,
+					R.string.stremio_delete_download).setData(i).setHandler(this::contextMenuItemSelected);
+		} else if (i instanceof PendingDownloadItem) {
+			DownloadManager.Download d = DownloadManager.get().find(((PendingDownloadItem) i).key);
+			if ((d != null) && (d.state == DownloadManager.State.FAILED)) {
+				b.addItem(R.id.stremio_menu_retry_download, me.aap.fermata.R.drawable.refresh,
+						R.string.stremio_retry_download).setData(i).setHandler(this::contextMenuItemSelected);
+			}
+			b.addItem(R.id.stremio_menu_cancel_download, me.aap.fermata.R.drawable.delete,
+					R.string.stremio_cancel_download).setData(i).setHandler(this::contextMenuItemSelected);
 		}
 		super.contributeToContextMenu(b, h);
 	}
 
 	private boolean contextMenuItemSelected(OverlayMenuItem item) {
-		if (item.getItemId() == R.id.stremio_menu_remove_addon) {
+		int id = item.getItemId();
+		StremioRootItem root = getRootItem();
+		if (id == R.id.stremio_menu_remove_addon) {
 			AddonItem a = item.getData();
-			StremioRootItem root = getRootItem();
 			root.removeAddon(a.addon.getId());
 			getAdapter().setParent(root);
+		} else if (id == R.id.stremio_menu_download) {
+			StreamItem s = item.getData();
+			DownloadManager.get().enqueue(s);
+			UiUtils.showInfo(getContext(), getString(R.string.stremio_download_added, s.getName()));
+		} else if (id == R.id.stremio_menu_delete_download) {
+			DownloadedItem d = item.getData();
+			DownloadManager.get().remove(d.key);
+		} else if (id == R.id.stremio_menu_cancel_download) {
+			PendingDownloadItem d = item.getData();
+			DownloadManager.get().remove(d.key);
+		} else if (id == R.id.stremio_menu_retry_download) {
+			PendingDownloadItem d = item.getData();
+			DownloadManager.get().retry(d.key);
 		}
 		return true;
 	}

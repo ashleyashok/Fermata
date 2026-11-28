@@ -88,7 +88,7 @@ final class MetaItem extends StremioBrowsable {
 		return getMeta().then(m -> {
 			JSONArray videos = (m == null) ? null : m.optJSONArray("videos");
 			if ("movie".equals(type) || (videos == null) || (videos.length() == 0)) {
-				return StreamItem.list(this, type, metaId, poster);
+				return StreamItem.list(this, new Video(type, metaId, metaId, getName(), poster, poster));
 			}
 
 			// Season 0 holds specials; list it after the regular seasons, like Stremio.

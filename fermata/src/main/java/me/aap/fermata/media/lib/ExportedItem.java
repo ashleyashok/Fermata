@@ -152,6 +152,12 @@ public class ExportedItem extends PlayableItemBase {
 		return orig.isSeekable();
 	}
 
+	@NonNull
+	@Override
+	public FutureSupplier<java.util.List<me.aap.fermata.media.engine.SubtitleStreamInfo>> getExternalSubtitles() {
+		return orig.getExternalSubtitles();
+	}
+
 	@Override
 	public boolean isStream() {
 		return orig.isStream();
