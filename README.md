@@ -144,15 +144,9 @@ The APK is written to `fermata/build/outputs/apk_from_bundle/autoRelease/`.
 ## License
 Fermata is licensed under the [GNU General Public License v3.0](LICENSE), and so is this fork.
 
-Copyright © Andrey Pavlenko and Fermata contributors. The Stremio add-on in [`modules/stremio`](modules/stremio)
-and the related changes in the `fermata` module were added in this fork in 2026 and are released under the same
-license. Fermata Stremio is not affiliated with or endorsed by Stremio.
+Copyright © Andrey Pavlenko and Fermata contributors.
 
-## Donation
-If you like the application, please consider making a donation:
+Copyright © 2026 Ashley Peedikaparambil, for the Stremio add-on in [`modules/stremio`](modules/stremio) and the
+related changes in the `fermata` module, released under the same license.
 
-[PayPal](https://www.paypal.com/donate/?hosted_button_id=NP5Q3YDSCJ98N)
-
-[CloudTips](https://pay.cloudtips.ru/p/a03a73da)
-
-[Yandex Money](https://money.yandex.ru/to/410014661137336)
+Fermata Stremio is not affiliated with or endorsed by Stremio.
