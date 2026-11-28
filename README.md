@@ -1,6 +1,3 @@
-## !!!Be aware of scam!!! The sites like https :// fermata-auto . com  are 100% scam. This app is free and opensource!
-
-
 ## Fermata Stremio: your Stremio library on the Android Auto screen
 [![Download the latest APK](https://img.shields.io/github/v/release/ashleyashok/Fermata-Stremio?label=Download%20APK&logo=github&style=for-the-badge)](https://github.com/ashleyashok/Fermata-Stremio/releases/latest)
 
