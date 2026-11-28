@@ -1,15 +1,27 @@
 ## !!!Be aware of scam!!! The sites like https :// fermata-auto . com  are 100% scam. This app is free and opensource!
 
 
-## Fermata Media Player
-[![Download the latest APK](https://img.shields.io/github/v/release/ashleyashok/Fermata?label=Download%20APK&logo=github&style=for-the-badge)](https://github.com/ashleyashok/Fermata/releases/latest)
+## Fermata Stremio: your Stremio library on the Android Auto screen
+[![Download the latest APK](https://img.shields.io/github/v/release/ashleyashok/Fermata-Stremio?label=Download%20APK&logo=github&style=for-the-badge)](https://github.com/ashleyashok/Fermata-Stremio/releases/latest)
 
-> **This is a fork** of [AndreyPavlenko/Fermata](https://github.com/AndreyPavlenko/Fermata) that adds a
-> [Stremio add-on](#stremio-add-on). Releases from this fork use the package ID
-> `me.aap.fermata.auto.stremio`, so they install next to the official Fermata Auto instead of replacing it.
-> For the official app, see the [upstream releases](https://github.com/AndreyPavlenko/Fermata/releases/latest).
+**Stremio compatible.** This fork of [Fermata Auto](https://github.com/AndreyPavlenko/Fermata) adds a built-in
+[Stremio add-on](#stremio-add-on): sign in with your Stremio account and the add-ons you already use come with you,
+on your phone and on your car's Android Auto screen. The official Stremio app doesn't run on Android Auto.
 
-## About
+* **Your existing Stremio setup:** sign in once and your account's add-on collection syncs, including
+  community and debrid add-ons, so catalogs and streams match what you see in Stremio.
+* **Torrent streaming built in:** torrent streams play through an embedded BitTorrent engine with seeking,
+  with no separate Stremio server or companion app needed.
+* **Made for the car screen:** browse catalogs, search, pick a season and episode, and play, all from
+  Fermata's Android Auto interface.
+
+> **Safety:** only watch video while parked. Keep your eyes on the road while driving.
+
+Releases from this fork use the package ID `me.aap.fermata.auto.stremio`, so they install next to the official
+Fermata Auto instead of replacing it. For the official app, see the
+[upstream releases](https://github.com/AndreyPavlenko/Fermata/releases/latest).
+
+## About Fermata
 Fermata Media Player is a free, open source audio, video and TV player with a simple and intuitive interface. It is focused on playing media files organized in folders and playlists.
 
 Supported features:
@@ -86,6 +98,10 @@ docker cp Fermata:/home/mobiledevops/Fermata/fermata/build/outputs/bundle/autoRe
 ```
 
 ### Building this fork in docker
+```bash
+git clone https://github.com/ashleyashok/Fermata-Stremio.git
+cd Fermata-Stremio
+```
 This builds the arm64 APK from your local checkout with the image from [`docker/Dockerfile`](docker/Dockerfile),
 without the interactive entrypoint. A key store is created at `res/fermata.jks` on the first build; keep it,
 because updates must be signed with the same key. The image is x86_64 only, so it runs under emulation on
