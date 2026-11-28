@@ -14,6 +14,12 @@ on your phone and on your car's Android Auto screen. The official Stremio app do
   with no separate Stremio server or companion app needed.
 * **Made for the car screen:** browse catalogs, search, pick a season and episode, and play, all from
   Fermata's Android Auto interface.
+* **Continue watching, synced:** your Stremio account's in-progress titles appear at the top, and your
+  position syncs back so the Stremio TV and web apps resume where you left off.
+* **Subtitles from your add-ons:** subtitles from OpenSubtitles and other subtitle add-ons appear in the
+  player's subtitle menu.
+* **Voice:** *"Hey Google, play Severance on Fermata"* resumes the episode you were on.
+* **Downloads for trips:** download a stream at home over Wi-Fi and watch it later without a connection.
 
 > **Safety:** only watch video while parked. Keep your eyes on the road while driving.
 
@@ -28,7 +34,8 @@ Supported features:
 
 * Play media files organized in folders
 * IPTV addon with support for XMLTV EPG and Catchup
-* Stremio addon: sign in to your Stremio account, browse your add-ons and play HTTP or torrent streams (this fork)
+* Stremio addon: sign in to your Stremio account, browse your add-ons, play HTTP or torrent streams, continue
+  watching with synced progress, add-on subtitles, voice search and offline downloads (this fork)
 * Remembers the last played track and position for each folder
 * Support for favorites and playlists
 * Support for CUE and M3U playlists
@@ -56,10 +63,30 @@ The Stremio add-on lives in [`modules/stremio`](modules/stremio) and works in th
 * **Playback:** HTTP streams play directly. Torrent streams play through a built-in BitTorrent engine
   ([libtorrent4j](https://github.com/aldenml/libtorrent4j)) that downloads the selected file in order,
   ahead of the playback position, so seeking works.
+* **Continue watching:** when you're signed in, a *Continue watching* folder at the top lists your Stremio
+  account's in-progress titles, newest first, with the time left. Your position is saved per episode rather
+  than per stream, so switching to another stream of the same episode resumes at the same spot. Progress is
+  synced to your Stremio account when you pause or stop, and a newer position from another Stremio app wins.
+* **Subtitles:** subtitles from your account's subtitle add-ons (for example OpenSubtitles v3) are listed in the
+  player's subtitle menu, labelled with their language and add-on. Your device language and English are listed
+  first. They stay off until you pick one; turn on *Turn on subtitles automatically* in the Stremio menu to
+  select one in your language automatically.
+* **Voice search:** say *"Hey Google, play &lt;title&gt; on Fermata"* to resume the episode you were watching, or add
+  *"season 2 episode 3"* for a specific episode. Titles in your library are matched first, then the add-ons'
+  search. HTTP and debrid streams are preferred over torrents because they start faster.
+* **Downloads:** long-press a stream and choose *Download for offline*. HTTP and torrent streams can both be
+  downloaded. Progress shows in a notification and in the *Downloads* folder, where you can play, cancel,
+  retry or delete. Downloads wait for Wi-Fi by default (*Download over Wi-Fi only* in the Stremio menu), keep
+  running with the screen off, and resume after an interruption or app restart. Files are kept in the app's
+  storage and are removed if you uninstall the app.
 
 Known limitations:
 * The first torrent can take a while to start while peers are found. If playback gives up, press play again.
-* One torrent is active at a time; its data is kept in the app cache and deleted when another torrent starts.
+* One torrent streams at a time. Its data is kept in the app cache until another torrent starts or the app
+  restarts, and it keeps downloading and uploading after you stop watching until then.
+* Finishing an episode doesn't mark it as watched in the Stremio app's episode list.
+* Downloading a torrent that is currently streaming stops the stream.
+* Voice search depends on Google Assistant passing the request to Fermata, which varies by device and car.
 
 ## Building the project
 * Download and install the latest Android SDK or Android Studio from https://developer.android.com/studio/
