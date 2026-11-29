@@ -132,6 +132,7 @@ public class ControlPanelView extends ConstraintLayout
 		b.bindPrevButton(findViewById(R.id.control_prev));
 		b.bindRwButton(findViewById(R.id.control_rw));
 		b.bindPlayPauseButton(findViewById(R.id.control_play_pause));
+		b.bindStopButton(findViewById(R.id.control_stop));
 		b.bindFfButton(findViewById(R.id.control_ff));
 		b.bindNextButton(findViewById(R.id.control_next));
 		b.bindProgressBar(findViewById(R.id.seek_bar));
@@ -165,6 +166,7 @@ public class ControlPanelView extends ConstraintLayout
 			setHeight(R.id.control_prev, buttonSize);
 			setHeight(R.id.control_rw, buttonSize);
 			setHeight(R.id.control_play_pause, buttonSize);
+			setHeight(R.id.control_stop, buttonSize);
 			setHeight(R.id.control_ff, buttonSize);
 		} else {
 			panelSize = buttonSize;
@@ -172,6 +174,7 @@ public class ControlPanelView extends ConstraintLayout
 			setSize(R.id.control_menu_button_icon, buttonSize);
 			setHeight(R.id.control_prev, buttonSize);
 			setHeight(R.id.control_play_pause, buttonSize);
+			setHeight(R.id.control_stop, buttonSize);
 		}
 
 		setHeight(R.id.control_next, buttonSize);

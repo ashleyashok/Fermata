@@ -81,6 +81,7 @@ import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.support.v4.media.MediaDescriptionCompat;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
@@ -188,6 +189,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private final AsyncQueryHandler carConnectionQuery;
 	// CarConnection's type: 0 not connected, 1 native (Android Automotive), 2 projection (Android Auto)
 	private int carConnection;
+	// When the car last connected, in elapsed realtime
+	private long carConnectedTime;
 	private MediaEngine engine;
 	private boolean playOnPrepared;
 	private boolean playOnAudioFocus;
@@ -271,7 +274,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				@Override
 				protected void onQueryComplete(int token, Object cookie, Cursor c) {
 					int connection = getCarConnection(c);
-					if ((carConnection != 0) && (connection == 0)) onPause();
+					if ((carConnection != 0) && (connection == 0)) onCarDisconnected();
+					else if ((carConnection == 0) && (connection != 0)) carConnectedTime = SystemClock.elapsedRealtime();
 					carConnection = connection;
 				}
 			};
@@ -559,11 +563,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		switch (state.getState()) {
 			case STATE_NONE, STATE_STOPPED, STATE_ERROR -> {
 				return lib.getLastPlayedItem().then(this::prepareItem).then(i -> {
-					if (i != null) {
+					if ((i != null) && (!handOff || i.isAutoResumable())) {
 						playPreparedItem(i, lib.getLastPlayedPosition(i));
 					} else {
+						// An item that mustn't be resumed by another app (e.g. a Stremio video on Android Auto's
+						// autoplay) is left as it is, without handing off to the previous app either
+						if (handOff && (i == null)) PreviousMediaApp.resume(lib.getContext(), lib.getPrefs());
 						// Report it right away, rather than leaving the caller (e.g. Android Auto's autoplay) waiting
-						if (handOff) PreviousMediaApp.resume(lib.getContext(), lib.getPrefs());
 						setMetadata(null);
 						setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 								.setState(STATE_ERROR, 0, 1.0f)
@@ -577,6 +583,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				MediaEngine eng = getEngine();
 				assert (eng != null);
 				assert (eng.getSource() != null);
+				// Android Auto's autoplay when the car starts, if the disconnect wasn't reported and the
+				// item was only paused
+				if (handOff && !eng.getSource().isAutoResumable() &&
+						(SystemClock.elapsedRealtime() - carConnectedTime < 60000L)) {
+					Log.i("Not resuming on a play request from another app: ", eng.getSource());
+					return completedVoid();
+				}
 				if (!playing) PreviousMediaApp.beforeTakeOver(lib.getContext(), lib.getPrefs());
 				if (!eng.requestAudioFocus(audioManager, audioFocusReq)) {
 					Log.i("Audio focus request failed");
@@ -693,6 +706,15 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onStop() {
 		onStop(true);
+	}
+
+	// The car was switched off or unplugged. An item that mustn't be resumed by another app is stopped
+	// rather than paused, so that Android Auto's autoplay doesn't carry on with it when the car starts.
+	private void onCarDisconnected() {
+		MediaEngine eng = getEngine();
+		PlayableItem i = (eng == null) ? null : eng.getSource();
+		if ((i != null) && !i.isAutoResumable()) onStop();
+		else onPause();
 	}
 
 	private FutureSupplier<?> onStop(boolean setPosition) {

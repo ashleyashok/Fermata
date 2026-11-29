@@ -159,6 +159,11 @@ public class ExportedItem extends PlayableItemBase {
 	}
 
 	@Override
+	public boolean isAutoResumable() {
+		return orig.isAutoResumable();
+	}
+
+	@Override
 	public boolean isStream() {
 		return orig.isStream();
 	}

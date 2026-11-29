@@ -62,6 +62,12 @@ abstract class StremioPlayable extends PlayableItemBase implements StremioItem {
 		return true;
 	}
 
+	/** Android Auto's autoplay mustn't start a video when the car starts: only play it when picked. */
+	@Override
+	public boolean isAutoResumable() {
+		return false;
+	}
+
 	/**
 	 * Fermata treats plain URLs as live radio and hides the seek bar for them. Stremio HTTP
 	 * streams (including debrid links) are files that support range requests, so allow seeking.

@@ -327,6 +327,14 @@ public interface MediaLib {
 			return completedEmptyList();
 		}
 
+		/**
+		 * Whether a play request from another app, e.g. Android Auto's autoplay when the car starts or a
+		 * media button, may resume this item. If not, it's only played from Fermata's own controls.
+		 */
+		default boolean isAutoResumable() {
+			return true;
+		}
+
 		@NonNull
 		FutureSupplier<MediaMetadataCompat> getMediaData();
 

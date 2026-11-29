@@ -48,6 +48,7 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 	private boolean bound;
 	@Nullable
 	private View playPauseButton;
+	private View stopButton;
 	@Nullable
 	private View prevButton;
 	@Nullable
@@ -143,6 +144,11 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 			mediaController.getTransportControls().play();
 		}
 		return true;
+	}
+
+	public void bindStopButton(View v) {
+		stopButton = v;
+		v.setOnClickListener(b -> stop());
 	}
 
 	public void bindPrevButton(View v) {
@@ -258,8 +264,8 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 		currentItem = null;
 		callback.stopProgressUpdate();
 		if (progressBar != null) progressBar.setOnSeekBarChangeListener(null);
-		unbindButtons(playPauseButton, prevButton, nextButton, rwButton, ffButton);
-		playPauseButton = prevButton = nextButton = rwButton = ffButton = null;
+		unbindButtons(playPauseButton, stopButton, prevButton, nextButton, rwButton, ffButton);
+		playPauseButton = stopButton = prevButton = nextButton = rwButton = ffButton = null;
 		progressTime = progressTotal = null;
 		progressBar = null;
 		controlPanel = null;

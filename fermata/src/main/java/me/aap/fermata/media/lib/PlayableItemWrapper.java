@@ -142,6 +142,11 @@ public class PlayableItemWrapper implements PlayableItem {
 	}
 
 	@Override
+	public boolean isAutoResumable() {
+		return getItem().isAutoResumable();
+	}
+
+	@Override
 	@NonNull
 	public FutureSupplier<MediaMetadataCompat> getMediaData() {
 		return getItem().getMediaData();
