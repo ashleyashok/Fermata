@@ -10,7 +10,8 @@ on your phone and on your car's Android Auto screen. The official Stremio app do
 * **Torrent streaming built in:** torrent streams play through an embedded BitTorrent engine with seeking,
   with no separate Stremio server or companion app needed.
 * **Made for the car screen:** browse catalogs, search, pick a season and episode, and play, all from
-  Fermata's Android Auto interface.
+  Fermata's Android Auto interface. A Stop button sits next to Play/Pause, and Stremio videos never start
+  playing by themselves when the car starts.
 * **Continue watching, synced:** your Stremio account's in-progress titles appear at the top, and your
   position syncs back so the Stremio TV and web apps resume where you left off.
 * **Subtitles from your add-ons:** subtitles from OpenSubtitles and other subtitle add-ons appear in the
@@ -60,6 +61,10 @@ The Stremio add-on lives in [`modules/stremio`](modules/stremio) and works in th
 * **Playback:** HTTP streams play directly. Torrent streams play through a built-in BitTorrent engine
   ([libtorrent4j](https://github.com/aldenml/libtorrent4j)) that downloads the selected file in order,
   ahead of the playback position, so seeking works.
+* **Stop and autoplay:** the play bar has a ⏹ Stop button next to Play/Pause, on the phone and on the car
+  screen. Switching the car off stops a Stremio video instead of pausing it, and Android Auto's automatic
+  *play* when the car starts is ignored for Stremio, so nothing plays until you pick a title. Your position
+  is still saved, and music and other media resume as usual.
 * **Continue watching:** when you're signed in, a *Continue watching* folder at the top lists your Stremio
   account's in-progress titles, newest first, with the time left. Your position is saved per episode rather
   than per stream, so switching to another stream of the same episode resumes at the same spot. Progress is
@@ -84,6 +89,7 @@ Known limitations:
 * Finishing an episode doesn't mark it as watched in the Stremio app's episode list.
 * Downloading a torrent that is currently streaming stops the stream.
 * Voice search depends on Google Assistant passing the request to Fermata, which varies by device and car.
+* After a Stremio video is stopped, the steering-wheel play button doesn't restart it; pick it from the screen.
 
 ## Building the project
 * Download and install the latest Android SDK or Android Studio from https://developer.android.com/studio/
